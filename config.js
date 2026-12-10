@@ -1,2 +1,2 @@
-// Set this after deploying your own Worker. No deployment URL is assumed.
-window.PICC_API_BASE = '';
+// Production API deployed and verified on Cloudflare Workers.
+window.PICC_API_BASE = 'https://picc-api.taksito.workers.dev';
