@@ -37,7 +37,7 @@ npm run test:browser
 
 ```sh
 npx wrangler whoami
-npx wrangler login
+npx wrangler login --scopes account:read user:read workers_scripts:write
 npm run deploy
 ```
 
@@ -45,12 +45,12 @@ npm run deploy
 
 部署後：
 
-1. 開啟 PICC →「排行」，填入 Worker **根網址**，例如實際輸出的 `https://…workers.dev`，按「儲存並連線」。設定只儲存在此裝置。
+1. 正式網站已預設連接 `https://picc-api.taksito.workers.dev`。開啟 PICC →「排行」即可載入原創示範。若要更換部署，請填入 Worker **根網址**並按「儲存並連線」；覆寫設定只儲存在此裝置。
 2. 或將實際網址填入 `config.js` 的 `window.PICC_API_BASE` 並提交，供所有裝置使用。
 3. 選「原創示範」→ 作品目錄 → 星際冒險 → 第一章，確認圖片、翻頁與重新開啟進度正常。
 4. 以正式 Pages 網站測試 CORS；可用 `curl -i -H "Origin: https://taksito.github.io" https://實際網址/v1/catalog?source=demo` 檢查允許來源標頭。
 
-本次環境 `wrangler whoami` 回報未登入，故沒有部署 Worker，也沒有設定假網址。正式 GitHub Pages 已以手機尺寸的 Edge 確認顯示 V1.5、正確提示 `API_NOT_CONFIGURED`，且沒有頁面程式錯誤。正式 Worker 與實體 iPhone 尚未驗證。已安裝的 PWA 可關閉重開以套用新版服務工作程式；API 與遠端圖片不提供離線內容快取。
+2026-12-10 已透過使用者授權的 Cloudflare 帳號正式部署至 `https://picc-api.taksito.workers.dev`，Worker 版本為 `0757e015-250e-48f1-9598-3eb39d059c32`。已實測正式 health、目錄、排行、章節、頁面清單及 SVG 圖片回應正常；允許 Pages Origin，拒絕其他網站 Origin。空授權作品庫回 503，漫畫櫃未授權回 403。`config.js` 已寫入正式 API，PWA 快取版本已更新。實體 iPhone 尚未驗證。已安裝的 PWA 可關閉重開以套用新版；API 與遠端圖片不提供離線內容快取。
 
 ## API v1
 
