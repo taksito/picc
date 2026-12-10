@@ -3,7 +3,7 @@ test.beforeEach(async ({ page }) => {
   // Exercise unset configuration independently of the deployed production default.
   // The rest of each test connects to the real local Wrangler Worker.
   await page.route('**/config.js', route => route.fulfill({
-    contentType: 'application/javascript', body: "window.PICC_API_BASE = '';"
+    contentType: 'application/javascript', body: "window.PICC_API_BASE = ''; window.PICC_DEMO_MODE = true;"
   }));
 });
 async function connect(page) {
@@ -46,8 +46,9 @@ test('configuration, unavailable sources, unsupported ranking, network and image
   await page.locator('#apiSource').selectOption('authorized');
   await expect(page.locator('#rankStatus')).toContainText('SOURCE_NOT_CONFIGURED');
   await expect(page.locator('#remoteRankRows article')).toHaveCount(0);
+  await page.route('**/v1/catalog?source=manhuagui', route => route.fulfill({ status: 403, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': 'http://127.0.0.1:4173' }, body: JSON.stringify({ error: { code: 'SOURCE_ACCESS_DENIED', message: '來源拒絕存取' } }) }));
   await page.locator('#apiSource').selectOption('manhuagui');
-  await expect(page.locator('#rankStatus')).toContainText('SOURCE_NOT_AUTHORIZED');
+  await expect(page.locator('#rankStatus')).toContainText('SOURCE_ACCESS_DENIED');
   await page.locator('#apiSource').selectOption('demo');
   await page.locator('#listKind').selectOption('ranking');
   await expect(page.locator('#rankStatus')).toContainText('非人氣排行');

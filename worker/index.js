@@ -1,4 +1,5 @@
 import { ApiError, getSource, demoPage } from './sources.js';
+import { createManhuagui } from './manhuagui.js';
 const allowedOrigins = new Set(['https://taksito.github.io', 'http://localhost:4173', 'http://127.0.0.1:4173']);
 const headersFor = request => {
   const headers = new Headers({ 'Vary': 'Origin', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -6,7 +7,7 @@ const headersFor = request => {
   if (allowedOrigins.has(origin)) headers.set('Access-Control-Allow-Origin', origin);
   return headers;
 };
-export function createWorker(resolveSource = getSource) { return {
+export function createWorker(resolveSource = getSource, manhuagui = createManhuagui()) { return {
   async fetch(request) {
     const headers = headersFor(request);
     const json = (value, status = 200) => { headers.set('Content-Type', 'application/json; charset=utf-8'); return new Response(JSON.stringify(value), { status, headers }); };
@@ -28,8 +29,9 @@ export function createWorker(resolveSource = getSource) { return {
       if (url.pathname === '/v1/sources') return json({ data: [
         { id: 'demo', name: '原創示範', status: 'available', demo: true },
         { id: 'authorized', name: '已授權作品庫', status: (() => { try { resolveSource('authorized'); return 'available'; } catch (e) { return e.code; } })() },
-        { id: 'manhuagui', name: '漫畫櫃', status: 'SOURCE_NOT_AUTHORIZED' }
+        { id: 'manhuagui', name: '漫畫櫃公開頁面（非官方 API）', status: 'public_page_adapter', licenseStatus: 'not_verified' }
       ] });
+      if (url.searchParams.get('source') === 'manhuagui') return await manhuagui.handle(url, headers);
       const image = url.pathname.match(/^\/v1\/demo\/pages\/([1-3])\.svg$/);
       if (image) { headers.set('Content-Type', 'image/svg+xml; charset=utf-8'); return new Response(demoPage(Number(image[1])), { headers }); }
       const match = url.pathname.match(/^\/v1\/(catalog|rankings|comics)(?:\/([a-zA-Z0-9_-]{1,80})(?:\/(chapters)(?:\/([a-zA-Z0-9_-]{1,80})\/(pages))?)?)?$/);

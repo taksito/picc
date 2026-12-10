@@ -50,7 +50,6 @@ test('CORS allows exact Pages origin, including error responses', async () => {
 test('defined failure states never fall back to invented manga', async () => {
   for (const [path, status, code] of [
     ['/v1/catalog?source=authorized', 503, 'SOURCE_NOT_CONFIGURED'],
-    ['/v1/catalog?source=manhuagui', 403, 'SOURCE_NOT_AUTHORIZED'],
     ['/v1/catalog?source=unknown', 404, 'SOURCE_NOT_FOUND'],
     ['/v1/rankings?period=day', 422, 'RANKING_UNAVAILABLE'],
     ['/v1/rankings?period=bad', 400, 'INVALID_PERIOD'],

@@ -12,5 +12,9 @@
   "devDependencies": {
     "@playwright/test": "1.58.2",
     "wrangler": "4.172.1"
+  },
+  "dependencies": {
+    "htmlparser2": "10.1.0",
+    "lz-string": "1.5.0"
   }
 }

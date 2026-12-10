@@ -2,6 +2,9 @@
   const q = id => document.getElementById(id);
   const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
   const button = (label, fn) => { const b = el('button', label); b.onclick = fn; return b; };
+  const demoMode = window.PICC_DEMO_MODE === true;
+  q('apiSource').replaceChildren(...(demoMode ? [new Option('原創示範', 'demo'), new Option('已授權作品庫', 'authorized'), new Option('漫畫櫃公開頁面', 'manhuagui')] : [new Option('漫畫櫃', 'manhuagui')]));
+  if (!demoMode) { q('listKind').value = 'ranking'; q('rankPeriod').value = 'week'; }
   let entries = [], generation = 0, detailGeneration = 0, selected = null;
   let base = localStorage.getItem('picc-api-base') || window.PICC_API_BASE || '';
   q('apiBase').value = base;
@@ -19,7 +22,7 @@
     box.replaceChildren();
     for (const c of data) {
       const row = el('article'), d = el('div');
-      d.append(button(c.title + ' ›', () => detail(c)), el('p', c.source === 'demo' ? '原創示範作品' : '已授權作品'));
+      d.append(button(c.title + ' ›', () => detail(c)), el('p', c.source === 'demo' ? '原創示範作品' : c.source === 'manhuagui' ? (c.latest || '漫畫櫃') : '已授權作品'));
       const star = button(isFav(c) ? '♥' : '♡', () => toggleFav(c));
       star.setAttribute('aria-label', '收藏 ' + c.title);
       row.append(d, star); box.append(row);
@@ -42,7 +45,7 @@
       if (g !== generation) return;
       if (!Array.isArray(body.data) || body.data.some(c => typeof c.title !== 'string' || !/^[\w-]{1,80}$/.test(c.id))) throw new window.piccApi.ApiFailure('INVALID_RESPONSE', 'API 作品資料格式錯誤。');
       entries = body.data.map(c => ({ ...c, source: source() }));
-      q('rankStatus').textContent = (body.meta?.demo ? '原創示範，非商業漫畫。' : '已授權作品庫。') + (body.meta?.label || '作品目錄') + (body.meta?.asOf ? '；資料時間：' + body.meta.asOf : '') + (!entries.length ? '；沒有符合的作品。' : '');
+      q('rankStatus').textContent = (body.meta?.demo ? '原創示範，非商業漫畫。' : source() === 'manhuagui' ? '漫畫櫃公開頁面。' : '已授權作品庫。') + (body.meta?.label || '作品目錄') + (body.meta?.fetchedAt ? '；讀取時間：' + new Date(body.meta.fetchedAt).toLocaleString() : body.meta?.asOf ? '；資料時間：' + body.meta.asOf : '') + (!entries.length ? '；沒有符合的作品。' : '');
       render();
     } catch (e) { if (g === generation) q('rankStatus').textContent = errorText(e); }
   }
@@ -59,11 +62,14 @@
       if (!Array.isArray(chapters.data)) throw new window.piccApi.ApiFailure('INVALID_RESPONSE', '章節資料格式錯誤。');
       status.textContent = comic.data.description || '';
       const a = comic.data.authorization;
-      box.append(el('p', a ? `授權：${a.holder}／${a.basis}；紀錄：${a.reference}` : '授權紀錄未提供'), el('h3', '線上章節'));
+      if (c.source === 'manhuagui') {
+        const original = el('a', '開啟漫畫櫃原始作品頁'); original.href = `https://tw.manhuagui.com/comic/${c.id}/`; original.target = '_blank'; original.rel = 'noopener noreferrer'; original.style.color = '#a9caff'; box.append(original);
+      } else box.append(el('p', a ? `授權：${a.holder}／${a.basis}；紀錄：${a.reference}` : '授權紀錄未提供'));
+      box.append(el('h3', '線上章節'));
       if (!chapters.data.length) box.append(el('p', '此作品尚無章節。'));
       for (const ch of chapters.data) {
         if (!/^[\w-]{1,80}$/.test(ch.id)) throw new window.piccApi.ApiFailure('INVALID_RESPONSE', '章節識別碼錯誤。');
-        const b = button(ch.title + '（' + ch.pageCount + ' 頁）', async () => {
+        const b = button(ch.title + (ch.pageCount ? '（' + ch.pageCount + ' 頁）' : '　閱讀'), async () => {
           b.disabled = true; status.textContent = '正在取得閱讀圖片…';
           try {
             const body = await request('/v1/comics/' + c.id + '/chapters/' + ch.id + '/pages');
@@ -74,7 +80,7 @@
               if (u.username || u.password || (u.protocol !== 'https:' && !(u.origin === window.piccApi.normalizeBase(base) && ['localhost', '127.0.0.1'].includes(u.hostname)))) throw new window.piccApi.ApiFailure('INVALID_RESPONSE', '圖片網址不安全。');
               return u.href;
             });
-            open({ id: `api:${c.source}:${c.id}:${ch.id}`, name: c.title + '／' + ch.title, pages, remote: true });
+            open({ id: `api:${c.source}:${c.id}:${ch.id}`, name: c.title + '／' + ch.title, pages, remote: true, sourceUrl: c.source === 'manhuagui' ? `https://tw.manhuagui.com/comic/${c.id}/${ch.id}.html` : null });
             status.textContent = '已開啟章節。圖片無法載入時可在閱讀選單重試。';
           } catch (e) { if (g === detailGeneration) status.textContent = errorText(e); }
           finally { b.disabled = false; }
@@ -107,4 +113,5 @@
   window.addEventListener('picc:imported', () => { if (selected) detail(selected); });
   q('import').addEventListener('cancel', () => { window.piccImportSeries = null; });
   render();
+  if (!demoMode) document.querySelector('nav [data-tab=rank]').click();
 })();
