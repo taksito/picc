@@ -50,7 +50,7 @@ npm run deploy
 3. 選「原創示範」→ 作品目錄 → 星際冒險 → 第一章，確認圖片、翻頁與重新開啟進度正常。
 4. 以正式 Pages 網站測試 CORS；可用 `curl -i -H "Origin: https://taksito.github.io" https://實際網址/v1/catalog?source=demo` 檢查允許來源標頭。
 
-本次環境 `wrangler whoami` 回報未登入，故沒有部署 Worker，也沒有設定假網址。尚未驗證正式 Worker、GitHub Pages 更新及實體 iPhone。已安裝的 PWA 可關閉重開以套用新版服務工作程式；API 與遠端圖片不提供離線內容快取。
+本次環境 `wrangler whoami` 回報未登入，故沒有部署 Worker，也沒有設定假網址。正式 GitHub Pages 已以手機尺寸的 Edge 確認顯示 V1.5、正確提示 `API_NOT_CONFIGURED`，且沒有頁面程式錯誤。正式 Worker 與實體 iPhone 尚未驗證。已安裝的 PWA 可關閉重開以套用新版服務工作程式；API 與遠端圖片不提供離線內容快取。
 
 ## API v1
 
