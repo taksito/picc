@@ -1,12 +1,110 @@
-(()=>{const q=id=>document.getElementById(id);const data=[['異世界轉生騷動記','第107話'],['入間同學入魔了','第441話'],['開始成為世界最強的魔女 ~在只有我能看到『攻略網站』的世界自由生活~','第37話機翻'],['無職轉生','第119話'],['幹雜活我乃最強','第59話'],['叛逆的勇者～利用技能支配腹黑王女的身體和心靈','第21話'],['魔窟之王，餘命一月的童貞，建立魔法少女後宮，君臨天下','第15話'],['ONE PIECE航海王','第1182話'],['科學存在的人外娘觀察日記','第62話'],['離巢的魔王城','第53話']];
-const key='picc-rank-favorites';let selected=null;const ids=[19987,23394,52656,14798,35221,50311,59723,1128,32116,41916];const urls=new Map(data.map((x,i)=>[x[0],'https://tw.manhuagui.com/comic/'+ids[i]+'/']));const periods={day:'https://tw.manhuagui.com/rank/',week:'https://tw.manhuagui.com/rank/week.html',month:'https://tw.manhuagui.com/rank/month.html',total:'https://tw.manhuagui.com/rank/total.html'};const historical=data.slice();let ranking=data.slice(),generation=0;async function source(url){const c=new AbortController();let t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(url,{signal:c.signal,credentials:'omit'});if(!r.ok)throw Error('HTTP '+r.status);return new DOMParser().parseFromString(await r.text(),'text/html')}finally{clearTimeout(t)}}async function refresh(){const g=++generation,period=q('rankPeriod').value;q('rankStatus').textContent='正在讀取來源…';try{let doc=await source(periods[period]),rows=[];for(const a of doc.querySelectorAll('h5 a[href]')){let u=new URL(a.getAttribute('href'),periods[period]);if(u.origin!=='https://tw.manhuagui.com'||!/^\\/comic\\/\\d+\\/$/.test(u.pathname))continue;let name=a.textContent.trim();if(!name||rows.some(x=>x[0]===name))continue;let parent=a.closest('tr')||a.closest('li')||a.parentElement.parentElement;let chapter=[...parent.querySelectorAll('a[href]')].find(x=>/^\\/comic\\/\\d+\\/\\d+\\.html/.test(new URL(x.getAttribute('href'),u).pathname));urls.set(name,u.href);rows.push([name,chapter?chapter.textContent.trim():'章節請見作品頁'])}if(!rows.length)throw Error('無法辨識排行');if(g!==generation)return;ranking=rows;for(const x of rows)if(!data.some(y=>y[0]===x[0]))data.push(x);q('rankStatus').textContent='本次來源讀取：'+new Date().toLocaleString();render()}catch(e){if(g!==generation)return;ranking=period==='day'?historical.slice():[];q('rankStatus').textContent='來源跨網域讀取失敗或不可用。'+(period==='day'?'顯示 2026 年 5 月歷史快照。':'此排行暫無資料。');render()}}
-function favs(){try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return[]}}
-function toggleFav(name){let a=favs();a=a.includes(name)?a.filter(x=>x!==name):[...a,name];localStorage.setItem(key,JSON.stringify(a));render();if(selected)detail(selected)}
-function el(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e}
-function button(label,fn){let b=el('button',label);b.onclick=fn;return b}
-function link(label,url){let a=el('a',label);a.href=url;a.target='_blank';a.rel='noopener';a.style.cssText='display:block;color:#a9caff;padding:12px 0';return a}
-function rows(box,entries){box.replaceChildren();entries.forEach(([name,ch])=>{let row=el('article'),number=el('strong',String(ranking.findIndex(x=>x[0]===name)+1).padStart(2,'0')),b=button(name+'　›',()=>detail(name)),sub=el('small',ch),d=el('div');b.style.cssText='width:100%;text-align:left;background:transparent;padding:8px 0;line-height:1.5';d.append(b,sub);row.append(number,d,button(favs().includes(name)?'♥':'♡',()=>toggleFav(name)));box.append(row)})}
-function render(){rows(q('remoteRankRows'),ranking.filter(x=>x[0].toLowerCase().includes(q('rankSearch').value.toLowerCase())));rows(q('rankFavoriteRows'),data.filter(x=>favs().includes(x[0])));q('rankSaved').textContent='已收藏 '+favs().length+' 部';q('rankFavoriteEmpty').hidden=favs().length>0}
-function detail(name){selected=name;const record=ranking.find(x=>x[0]===name)||data.find(x=>x[0]===name);const box=q('comicDetail');box.replaceChildren();let back=button('‹ 返回清單',()=>{selected=null;box.hidden=true});let h=el('h2',name),note=el('p','排行章節紀錄：'+record[1]+'。實際更新以來源為準。');let star=button(favs().includes(name)?'♥ 已收藏':'♡ 收藏漫畫',()=>toggleFav(name));box.append(back,h,note,star,link('開啟此漫畫的來源作品頁',urls.get(name)||'https://tw.manhuagui.com/list/view.html'));let remote=el('section');remote.append(el('h3','線上章節'),el('p','正在讀取作品資料…'));box.append(remote);if(urls.has(name))source(urls.get(name)).then(doc=>{if(selected!==name)return;remote.replaceChildren(el('h3','線上章節（來源連結）'));let seen=new Set();for(let a of doc.querySelectorAll('a[href]')){let u=new URL(a.getAttribute('href'),urls.get(name));if(u.origin!=='https://tw.manhuagui.com'||!u.pathname.startsWith(new URL(urls.get(name)).pathname)||!u.pathname.endsWith('.html')||seen.has(u.pathname))continue;let label=a.textContent.trim()||a.title;if(!label)continue;seen.add(u.pathname);remote.append(link(label,u.href))}if(!seen.size)remote.append(el('p','未取得章節清單，請使用來源作品頁。'))}).catch(()=>{if(selected===name)remote.replaceChildren(el('h3','線上章節'),el('p','來源不允許直接讀取或暫時不可用，請使用上方作品連結。'))});else remote.replaceChildren(el('p','未取得作品連結'));let title=el('h3','我的章節');box.append(title);const chapters=books.filter(b=>b.id!=='demo'&&(b.series===name||b.name===name||b.name.startsWith(name+' ')||b.name.startsWith(name+'／')));if(!chapters.length)box.append(el('p','目前沒有匯入此作品的章節。線上圖片尚未串接，請匯入你有權使用的圖片或 CBZ。'));for(let b of chapters){const row=el('article'),d=el('div',b.chapter||b.name),sub=el('small','第 '+(meta(b.id).page+1)+' / '+b.pages.length+' 頁');d.append(el('br'),sub);row.append(d,button('繼續閱讀',()=>open(b)));box.append(row)}box.append(button('＋ 匯入此漫畫章節',()=>{window.piccImportSeries=name;q('import').click()}));box.hidden=false;box.scrollIntoView({block:'start'})}
-function toggle(tab){selected=null;q('comicDetail').hidden=true;q('remoteRank').hidden=tab!=='rank';q('online').hidden=tab==='rank';q('list').hidden=tab==='rank';q('notice').hidden=tab==='rank';q('search').hidden=tab==='rank';q('rankFavorites').hidden=tab!=='fav';render();if(tab==='rank')refresh()}
-document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>toggle(b.dataset.tab)));window.addEventListener('picc:imported',()=>{if(selected)detail(selected)});q('import').addEventListener('cancel',()=>{window.piccImportSeries=null});q('rankPeriod').onchange=refresh;q('rankRefresh').onclick=refresh;q('rankSearch').oninput=render;render();})();
+(() => {
+  const q = id => document.getElementById(id);
+  const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
+  const button = (label, fn) => { const b = el('button', label); b.onclick = fn; return b; };
+  let entries = [], generation = 0, detailGeneration = 0, selected = null;
+  let base = localStorage.getItem('picc-api-base') || window.PICC_API_BASE || '';
+  q('apiBase').value = base;
+  const source = () => q('apiSource').value;
+  const api = path => window.piccApi.request(base, path, source());
+  const errorText = e => `${e.message} [${e.code || 'UNKNOWN_ERROR'}]`;
+  function favorites() { try { const v = JSON.parse(localStorage.getItem('picc-api-favorites') || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
+  const isFav = c => favorites().some(v => v.id === c.id && v.source === c.source);
+  function toggleFav(c) {
+    const items = favorites();
+    localStorage.setItem('picc-api-favorites', JSON.stringify(isFav(c) ? items.filter(v => v.id !== c.id || v.source !== c.source) : [...items, c]));
+    render();
+  }
+  function rows(box, data) {
+    box.replaceChildren();
+    for (const c of data) {
+      const row = el('article'), d = el('div');
+      d.append(button(c.title + ' ›', () => detail(c)), el('p', c.source === 'demo' ? '原創示範作品' : '已授權作品'));
+      const star = button(isFav(c) ? '♥' : '♡', () => toggleFav(c));
+      star.setAttribute('aria-label', '收藏 ' + c.title);
+      row.append(d, star); box.append(row);
+    }
+  }
+  function render() {
+    rows(q('remoteRankRows'), entries.filter(c => c.title.toLowerCase().includes(q('rankSearch').value.toLowerCase())));
+    rows(q('rankFavoriteRows'), favorites());
+    q('rankFavoriteEmpty').hidden = favorites().length > 0;
+    q('rankSaved').textContent = '線上收藏 ' + favorites().length + ' 部';
+  }
+  async function refresh() {
+    const g = ++generation;
+    ++detailGeneration; selected = null; q('comicDetail').hidden = true;
+    entries = []; render();
+    q('rankStatus').textContent = '正在連線 API…';
+    try {
+      const path = q('listKind').value === 'catalog' ? '/v1/catalog' : '/v1/rankings?period=' + q('rankPeriod').value;
+      const body = await api(path);
+      if (g !== generation) return;
+      if (!Array.isArray(body.data) || body.data.some(c => typeof c.title !== 'string' || !/^[\w-]{1,80}$/.test(c.id))) throw new window.piccApi.ApiFailure('INVALID_RESPONSE', 'API 作品資料格式錯誤。');
+      entries = body.data.map(c => ({ ...c, source: source() }));
+      q('rankStatus').textContent = (body.meta?.demo ? '原創示範，非商業漫畫。' : '已授權作品庫。') + (body.meta?.label || '作品目錄') + (body.meta?.asOf ? '；資料時間：' + body.meta.asOf : '') + (!entries.length ? '；沒有符合的作品。' : '');
+      render();
+    } catch (e) { if (g === generation) q('rankStatus').textContent = errorText(e); }
+  }
+  async function detail(c) {
+    const g = ++detailGeneration;
+    selected = c;
+    const box = q('comicDetail'); box.replaceChildren(); box.hidden = false;
+    box.append(button('‹ 返回清單', () => { ++detailGeneration; selected = null; box.hidden = true; }), el('h2', c.title));
+    const status = el('p', '正在讀取作品與章節…'); status.setAttribute('role', 'status'); box.append(status);
+    try {
+      const request = path => window.piccApi.request(base, path, c.source);
+      const [comic, chapters] = await Promise.all([request('/v1/comics/' + c.id), request('/v1/comics/' + c.id + '/chapters')]);
+      if (g !== detailGeneration) return;
+      if (!Array.isArray(chapters.data)) throw new window.piccApi.ApiFailure('INVALID_RESPONSE', '章節資料格式錯誤。');
+      status.textContent = comic.data.description || '';
+      const a = comic.data.authorization;
+      box.append(el('p', a ? `授權：${a.holder}／${a.basis}；紀錄：${a.reference}` : '授權紀錄未提供'), el('h3', '線上章節'));
+      if (!chapters.data.length) box.append(el('p', '此作品尚無章節。'));
+      for (const ch of chapters.data) {
+        if (!/^[\w-]{1,80}$/.test(ch.id)) throw new window.piccApi.ApiFailure('INVALID_RESPONSE', '章節識別碼錯誤。');
+        const b = button(ch.title + '（' + ch.pageCount + ' 頁）', async () => {
+          b.disabled = true; status.textContent = '正在取得閱讀圖片…';
+          try {
+            const body = await request('/v1/comics/' + c.id + '/chapters/' + ch.id + '/pages');
+            if (g !== detailGeneration) return;
+            if (!Array.isArray(body.data) || !body.data.length) throw new window.piccApi.ApiFailure('PAGES_UNAVAILABLE', '此章節沒有可閱讀圖片。');
+            const pages = body.data.map(page => {
+              const u = new URL(page.url);
+              if (u.username || u.password || (u.protocol !== 'https:' && !(u.origin === window.piccApi.normalizeBase(base) && ['localhost', '127.0.0.1'].includes(u.hostname)))) throw new window.piccApi.ApiFailure('INVALID_RESPONSE', '圖片網址不安全。');
+              return u.href;
+            });
+            open({ id: `api:${c.source}:${c.id}:${ch.id}`, name: c.title + '／' + ch.title, pages, remote: true });
+            status.textContent = '已開啟章節。圖片無法載入時可在閱讀選單重試。';
+          } catch (e) { if (g === detailGeneration) status.textContent = errorText(e); }
+          finally { b.disabled = false; }
+        });
+        const row = el('p'); row.append(b); box.append(row);
+      }
+      const local = books.filter(b => b.id !== 'demo' && (b.series === c.title || b.name === c.title));
+      box.append(el('h3', '我的章節'));
+      for (const b of local) box.append(button(b.name, () => open(b)));
+      box.append(button('＋ 匯入此作品的本機章節', () => { window.piccImportSeries = c.title; q('import').click(); }));
+    } catch (e) { if (g === detailGeneration) status.textContent = errorText(e); }
+  }
+  q('apiSettings').onsubmit = e => {
+    e.preventDefault();
+    try {
+      const value = q('apiBase').value.trim();
+      base = value ? window.piccApi.normalizeBase(value) : '';
+      localStorage.setItem('picc-api-base', base); refresh();
+    } catch (err) { ++generation; entries = []; render(); q('rankStatus').textContent = errorText(err); }
+  };
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+    ++generation; ++detailGeneration; selected = null; q('comicDetail').hidden = true;
+    const rank = b.dataset.tab === 'rank';
+    q('remoteRank').hidden = !rank; q('online').hidden = rank;
+    q('list').hidden = rank; q('notice').hidden = rank; q('search').hidden = rank;
+    q('rankFavorites').hidden = b.dataset.tab !== 'fav'; render(); if (rank) refresh();
+  }));
+  for (const id of ['apiSource', 'rankPeriod', 'listKind']) q(id).onchange = refresh;
+  q('rankRefresh').onclick = refresh; q('rankSearch').oninput = render;
+  window.addEventListener('picc:imported', () => { if (selected) detail(selected); });
+  q('import').addEventListener('cancel', () => { window.piccImportSeries = null; });
+  render();
+})();

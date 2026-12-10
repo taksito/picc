@@ -1,3 +1,116 @@
-# PICC 漫畫閱讀器
-GitHub Settings → Pages → Deploy from a branch → main / (root)。Safari 開啟 Pages 網址後加入主畫面。
-支援本機圖片、ZIP/CBZ、收藏、閱讀進度、離線介面。排行榜為本機閱讀次數，尚未串接漫畫櫃。未在實體 iPhone 測試。
+# PICC V1.5 漫畫閱讀器
+
+前端：https://taksito.github.io/picc/ 。保留本機圖片、ZIP/CBZ、收藏、閱讀進度與離線介面，新增 Cloudflare Worker API 及線上章節閱讀。
+
+## 目前可用的來源
+
+- `demo`：本專案程式繪製的「星際冒險」三頁原創示範。目錄、章節、頁面圖片皆可實際測試。總排行只表示**示範展示順序，非人氣排行**；沒有日／週／月排行。
+- `authorized`：部署時隨附的授權作品庫 `worker/catalog.json`。預設為空，回傳 `503 SOURCE_NOT_CONFIGURED`。必須先加入你持有顯示權的作品及授權紀錄。
+- `manhuagui`：**未啟用**，回傳 `403 SOURCE_NOT_AUTHORIZED`。沒有採用第三方非官方抓取 API，也沒有抓取、解密、繞過登入、付費牆或防盜連。
+
+2026-12-10 檢查漫畫櫃公開首頁與[關於我們／知識產權說明](https://www.manhuagui.com/contact.html)：站方表示圖片來自用戶分享、權利屬作者及發行商，並禁止下載。公開頁面可被檢索不代表 PICC 獲准重新顯示圖片；未找到可確認的 PICC 第三方使用授權或官方 API 合約。部分網址無法透過查詢工具存取，不能宣稱即時來源可用。既有硬編碼排行快照已移除。舊漫畫櫃線上書籤保留為外部連結。
+
+**加入 Worker 並不會讓漫畫櫃商業漫畫自動可讀。**
+
+## 安裝、測試與部署
+
+需要 Node.js 22.12+（本次本機使用 26.13.0）。
+
+```sh
+npm ci
+npm test
+npm run check
+npm run dev
+```
+
+`npm run check` 只建置，沒有部署。Worker 本機預設位址為 `http://localhost:8787`。
+
+完整瀏覽器測試：
+
+```sh
+npm run test:browser
+```
+
+預設使用已安裝的 Microsoft Edge，測試會啟動真正的 Wrangler 本機 Worker 與 4173 靜態網站。其他系統可先 `npx playwright install chromium`，再設定環境變數 `PICC_TEST_CHANNEL=chromium`。GitHub Actions 已提供同樣檢查；CI 結果請看實際執行記錄。
+
+正式部署需先有 Cloudflare 帳號及 Worker 寫入權限：
+
+```sh
+npx wrangler whoami
+npx wrangler login
+npm run deploy
+```
+
+亦可在自己的環境設定 Cloudflare API Token 與帳號 ID，請勿寫入程式或提交 Git。登入流程由帳號持有人完成。只使用實際部署輸出中的 HTTPS 網址，不推測 workers.dev 子網域。
+
+部署後：
+
+1. 開啟 PICC →「排行」，填入 Worker **根網址**，例如實際輸出的 `https://…workers.dev`，按「儲存並連線」。設定只儲存在此裝置。
+2. 或將實際網址填入 `config.js` 的 `window.PICC_API_BASE` 並提交，供所有裝置使用。
+3. 選「原創示範」→ 作品目錄 → 星際冒險 → 第一章，確認圖片、翻頁與重新開啟進度正常。
+4. 以正式 Pages 網站測試 CORS；可用 `curl -i -H "Origin: https://taksito.github.io" https://實際網址/v1/catalog?source=demo` 檢查允許來源標頭。
+
+本次環境 `wrangler whoami` 回報未登入，故沒有部署 Worker，也沒有設定假網址。尚未驗證正式 Worker、GitHub Pages 更新及實體 iPhone。已安裝的 PWA 可關閉重開以套用新版服務工作程式；API 與遠端圖片不提供離線內容快取。
+
+## API v1
+
+成功回應 `{ "data": ..., "meta": { "source": "demo", "demo": true } }`；失敗回應 `{ "error": { "code": "...", "message": "..." } }`。所有回應為 `Cache-Control: no-store`。沒有任意 URL 代理入口。
+
+| GET 路徑 | 功能 |
+| --- | --- |
+| `/v1/health` | `{ok:true,version:1}` |
+| `/v1/sources` | 來源清單與狀態 |
+| `/v1/catalog?source=demo&q=星際` | 名稱搜尋／目錄，無結果回空陣列 |
+| `/v1/rankings?source=demo&period=total` | 排行清單及 label、asOf、period；期間支援 day/week/month/total |
+| `/v1/comics/star-adventure?source=demo` | 作品介紹、授權摘要 |
+| `/v1/comics/star-adventure/chapters?source=demo` | 章節與頁數 |
+| `/v1/comics/star-adventure/chapters/departure/pages?source=demo` | 有序 `{number,url}` 圖片清單 |
+| `/v1/demo/pages/1.svg` | 原創示範圖片（1–3） |
+
+`source` 未指定時為 `demo`。沒有授權排行資料回 `422 RANKING_UNAVAILABLE`，無效期間回 400；作品／章節／路徑不存在回 404；授權設定錯誤／過期回 503。未授權來源、空作品庫、逾時、無法連線、錯誤 JSON、空頁面與圖片載入失敗，均有明確提示。圖片失敗可在閱讀選單重試或退出，不會回填舊排行。
+
+僅允許 GET／OPTIONS。CORS 明確允許 `https://taksito.github.io` 及本機測試 `http://localhost:4173`、`http://127.0.0.1:4173`；其他 Origin 回 403。正式前端來源必須是 origin（不含 `/picc`）。CORS 不是身分驗證，無 Origin 的公開讀取仍可用；此服務僅適合可公開顯示的授權內容，不能保護付費／私人圖片。
+
+## 加入已授權作品
+
+`worker/catalog.json` 是隨 Worker 部署的靜態來源介面，沒有從請求網址抓取網頁。你需要確認授權適用於 PICC 公開網頁、圖片主機、地域與期限；驗證器只檢查紀錄完整性，不能代替權利人授權。
+
+以下僅為**格式範例，example.org 並非可讀漫畫來源**：
+
+```json
+{
+  "source": "authorized",
+  "name": "已授權作品庫",
+  "allowedImageOrigins": ["https://images.example.org"],
+  "comics": [{
+    "id": "my-comic",
+    "title": "我的授權漫畫",
+    "description": "作品介紹",
+    "authorization": {
+      "holder": "實際權利人名稱",
+      "basis": "自有著作／實際授權條款",
+      "reference": "可公開的授權紀錄或條款網址",
+      "allowDisplay": true,
+      "expiresAt": "2027-12-31T23:59:59Z"
+    },
+    "chapters": [{
+      "id": "chapter-1",
+      "title": "第一章",
+      "pages": ["https://images.example.org/my-comic/1.png"]
+    }]
+  }],
+  "rankings": {}
+}
+```
+
+- 每部作品都必須有 holder、basis、reference、allowDisplay:true；expiresAt 可省略，但填寫後會檢查期限。授權到期會停止供應來源。
+- 僅允許管理者在 allowedImageOrigins 列出的 HTTPS 圖片；不接受含帳密的網址。圖片由瀏覽器直接載入，需圖片主機允許公開顯示。PICC 不代傳登入資訊、不偽造 Referer；若主機要求特殊憑證或阻擋外站顯示，請先取得合適授權及正式服務方式。
+- `reference` 會顯示在前端，勿放私人合約、憑證或秘密網址。到期或撤銷後，應同步移除圖片主機上的公開存取；撤回 API 並不能撤回已知圖片網址。
+- 要提供排行，請加入實際獲授權的 `rankings.day/week/month/total`，每個為 `{ "label": "實際排行依據", "asOf": "真實資料時間 ISO8601", "ids": ["my-comic"] }`。不填就回報排行不可用；不會虛構人氣數據。
+- 更新後重新執行測試、建置及部署，再切換前端至「已授權作品庫」。
+
+## 已執行的驗證
+
+- Node API／前端連線測試：目錄到實際 SVG、搜尋、排行來源與時間、CORS 與預檢、錯誤碼、授權紀錄與圖片白名單、逾時及網路失敗。
+- 瀏覽器整合測試：真實本機 Worker、手機尺寸畫面、章節／圖片／翻頁／閱讀進度、線上收藏、本機示範閱讀、無設定／無授權／空作品庫／缺排行／圖片失敗重試／API 斷線。
+- Wrangler 部署建置檢查。測試原創示範成功不代表外部商業漫畫或正式 Cloudflare 部署已成功。
