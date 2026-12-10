@@ -1,4 +1,11 @@
 import { test, expect } from '@playwright/test';
+test.beforeEach(async ({ page }) => {
+  // Exercise unset configuration independently of the deployed production default.
+  // The rest of each test connects to the real local Wrangler Worker.
+  await page.route('**/config.js', route => route.fulfill({
+    contentType: 'application/javascript', body: "window.PICC_API_BASE = '';"
+  }));
+});
 async function connect(page) {
   await page.goto('/');
   await page.locator('nav [data-tab=rank]').click();
@@ -62,3 +69,4 @@ test('configuration, unavailable sources, unsupported ranking, network and image
   await expect(page.locator('#rankStatus')).toContainText('API_UNREACHABLE');
   await expect(page.locator('#remoteRankRows article')).toHaveCount(0);
 });
+
