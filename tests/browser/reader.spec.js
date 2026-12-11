@@ -2,9 +2,31 @@ import { test, expect } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   // Exercise unset configuration independently of the deployed production default.
   // The rest of each test connects to the real local Wrangler Worker.
-  await page.route('**/config.js', route => route.fulfill({
+  await page.route('**/config.js*', route => route.fulfill({
     contentType: 'application/javascript', body: "window.PICC_API_BASE = ''; window.PICC_DEMO_MODE = true;"
   }));
+});
+
+test('manga chapters open the exact original page instead of an empty reader', async ({ page, context }) => {
+  let pageListRequests = 0;
+  page.on('request', request => { if (/\/pages\?source=manhuagui/.test(request.url())) pageListRequests++; });
+  const reply = (route, data) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': 'http://127.0.0.1:4173' }, body: JSON.stringify({ data, meta: { source: 'manhuagui', demo: false } }) });
+  await page.route('**/v1/catalog?source=manhuagui', route => reply(route, [{ id: '123', title: '章節連結測試' }]));
+  await page.route('**/v1/comics/123?source=manhuagui', route => reply(route, { id: '123', title: '章節連結測試', description: '合成測試資料' }));
+  await page.route('**/v1/comics/123/chapters?source=manhuagui', route => reply(route, [{ id: '456', title: '第一話' }]));
+  await context.route('https://tw.manhuagui.com/comic/123/456.html', route => route.fulfill({ contentType: 'text/html', body: '<title>原站路由測試</title><p>合成測試資料，非真實漫畫</p>' }));
+  await connect(page);
+  await page.locator('#apiSource').selectOption('manhuagui');
+  await page.locator('#remoteRankRows button').first().click();
+  await expect(page.locator('#comicDetail [role=note]')).toContainText('目前無法在 PICC 內顯示');
+  const chapter = page.getByRole('link', { name: '第一話 · 到漫畫櫃閱讀' });
+  await expect(chapter).toHaveAttribute('href', 'https://tw.manhuagui.com/comic/123/456.html');
+  const [original] = await Promise.all([context.waitForEvent('page'), chapter.click()]);
+  await original.waitForLoadState();
+  await expect(original).toHaveURL('https://tw.manhuagui.com/comic/123/456.html');
+  await expect(page.locator('#reader')).toBeHidden();
+  expect(pageListRequests).toBe(0);
+  await original.close();
 });
 async function connect(page) {
   await page.goto('/');
